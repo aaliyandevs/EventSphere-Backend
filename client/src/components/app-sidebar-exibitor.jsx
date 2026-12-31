@@ -5,6 +5,7 @@ import { NavDocuments } from "@/components/nav-documents"
 import { NavMain } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
+const exhibitorUrl = `/portal/exhibitor/${import.meta.env.VITE_EXHIBITOR_ID}`;
 
 import {
   Sidebar,
@@ -39,40 +40,39 @@ const data = {
   navMain: [
     {
       title: "Dashboard",
-      url: "/portal/exhibitor",
+      url: exhibitorUrl,
       icon: <LayoutDashboard />,
     },
     {
       title: "Company Profile",
-      url: "/portal/exhibitor/_id/profile",
+      url: `${exhibitorUrl}/profile`,
       icon: <Building2 />,
     },
     {
       title: "Expo Applications",
-      url: "/portal/exhibitor/applications",
+      url: `${exhibitorUrl}/applications`,
       icon: <FileText />,
     },
     {
       title: "Booth Selection",
-      url: "/portal/exhibitor/booth-selection",
+      url: `${exhibitorUrl}/booth-selection`,
       icon: <Store />,
     },
     {
       title: "Floor Plan",
-      url: "/portal/exhibitor/floor-plan",
+      url: `${exhibitorUrl}/floor-plan`,
       icon: <Map />,
     },
     {
       title: "Communication",
-      url: "/portal/exhibitor/communication",
+      url: `${exhibitorUrl}/communication`,
       icon: <MessageSquare />,
     },
   ],
-
   documents: [
     {
       name: "Company Documents",
-      url: "/portal/exhibitor/documents",
+      url: `${exhibitorUrl}/documents`,
       icon: <FileText />,
     },
   ],
@@ -80,7 +80,7 @@ const data = {
   navSecondary: [
     {
       title: "Settings",
-      url: "/portal/exhibitor/settings",
+      url: `${exhibitorUrl}/settings`,
       icon: <Settings />,
     },
   ],

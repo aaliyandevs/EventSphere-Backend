@@ -53,19 +53,18 @@ const App = () => {
           <Route path="feedback" element={<Feedback />} />
           <Route path="documentation" element={<Documentation />} />
           <Route path="settings" element={<AdminSettings />} />
-        
 
 
-          <Route path='exhibitor'>
+
+          <Route path="exhibitor/:id">
             <Route index element={<CompanyProfile />} />
-            <Route path='profile' element={<CompanyProfile />} />
-            <Route path=":id/profile" element={<CompanyProfile />} />
-            <Route path=":id/applications" element={<ExpoApplications />} />
-            <Route path='booth-selection' element={<BoothSelection />} />
-            <Route path='floor-plan' element={<ExhibitorFloorPlan />} />
-            <Route path='communication' element={<Communication />} />
-            <Route path='documents' element={<CompanyDocuments />} />
-            <Route path='settings' element={<ExhibitorSettings />} />
+            <Route path="profile" element={<CompanyProfile />} />
+            <Route path="applications" element={<ExpoApplications />} />
+            <Route path="booth-selection" element={<BoothSelection />} />
+            <Route path="floor-plan" element={<ExhibitorFloorPlan />} />
+            <Route path="communication" element={<Communication />} />
+            <Route path="documents" element={<CompanyDocuments />} />
+            <Route path="settings" element={<ExhibitorSettings />} />
           </Route>
         </Route>
 
