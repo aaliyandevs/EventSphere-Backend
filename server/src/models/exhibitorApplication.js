@@ -25,7 +25,10 @@ const exhibitorApplicationSchema = new mongoose.Schema({
     rejectionReason: {
         type: String,
         default: null
-    }
+    },
+
+    boothPreference: { type: String, trim: true, default: '' },
+    products: { type: String, trim: true, default: '' },
 
 }, { timestamps: true });
 

@@ -60,7 +60,7 @@ const App = () => {
             <Route index element={<CompanyProfile />} />
             <Route path='profile' element={<CompanyProfile />} />
             <Route path=":id/profile" element={<CompanyProfile />} />
-            <Route path='applications' element={<ExpoApplications />} />
+            <Route path=":id/applications" element={<ExpoApplications />} />
             <Route path='booth-selection' element={<BoothSelection />} />
             <Route path='floor-plan' element={<ExhibitorFloorPlan />} />
             <Route path='communication' element={<Communication />} />

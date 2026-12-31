@@ -1,4 +1,5 @@
-import React from "react";
+import { useEffect, useState } from "react";
+import api from "@/services/api";
 import {
   Card,
   CardContent,
@@ -68,6 +69,16 @@ const statusBadgeVariant = {
 };
 
 const ExpoApplications = () => {
+  const [expos, setExpos] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.get("/expos")
+      .then(({ data }) => {
+        setExpos(data.data.filter((expo) => expo.status === "upcoming"));
+      })
+      .catch(() => setError("Could not load expos."));
+  }, []);
   return (
     <div className="space-y-6">
       {/* Page Title & Top-Right Action Button */}
@@ -103,17 +114,16 @@ const ExpoApplications = () => {
                     <SelectValue placeholder="Choose an expo" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="techconnect">
-                      TechConnect Expo 2027
-                    </SelectItem>
-                    <SelectItem value="greenenergy">
-                      GreenEnergy Trade Show
-                    </SelectItem>
-                    <SelectItem value="retail">
-                      Retail & E-Commerce Summit
-                    </SelectItem>
+                    {(expos ?? []).map((expo) => (
+                      <SelectItem key={expo._id} value={expo._id}>
+                        {expo.title}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
+                {error && <p role="alert">{error}</p>}
+                {!error && expos === null && <p>Loading expos…</p>}
+                {expos?.length === 0 && <p>No upcoming expos found.</p>}
               </div>
 
               <div className="space-y-1.5">

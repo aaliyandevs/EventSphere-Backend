@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import {
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import api from "@/services/api";import {
   Card,
   CardContent,
   CardDescription,
@@ -21,6 +22,30 @@ import {
 
 const CompanyProfile = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const { id } = useParams();
+const [result, setResult] = useState(null);
+
+useEffect(() => {
+  if (!id) return;
+
+  const controller = new AbortController();
+
+  api.get(`/exhibitors/${id}/profile`, { signal: controller.signal })
+    .then(({ data }) => setResult({ id, profile: data.data }))
+    .catch(() => {
+      if (!controller.signal.aborted) {
+        setResult({ id, error: "Could not load the profile." });
+      }
+    });
+
+  return () => controller.abort();
+}, [id]);
+
+if (!id) return <p>Open the profile with an exhibitor ID.</p>;
+if (result?.id !== id) return <p>Loading profile…</p>;
+if (result.error) return <p>{result.error}</p>;
+
+const { profile } = result;
 
   return (
     <div className="space-y-6">
@@ -144,56 +169,64 @@ const CompanyProfile = () => {
       )}
 
       {/* Company Profile Overview Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="flex items-center justify-center h-20 w-20 rounded-xl border-2 border-dashed bg-muted/40 text-xs text-muted-foreground shrink-0">
-              Logo
-            </div>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-xl">TechNova Solutions</CardTitle>
-                <Badge variant="secondary">AI & Software</Badge>
-              </div>
-              <CardDescription>
-                Public profile details visible to expo organizers and visitors.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+    <Card>
+  <CardHeader>
+    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="flex items-center justify-center h-20 w-20 rounded-xl border-2 border-dashed bg-muted/40 text-xs text-muted-foreground shrink-0 overflow-hidden">
+        {profile.logo ? (
+          <img
+            src={profile.logo}
+            alt={`${profile.companyName || "Company"} logo`}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          "Logo"
+        )}
+      </div>
 
-        <CardContent className="space-y-6">
-          {/* Contact Info Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
-            <div>
-              <p className="text-xs text-muted-foreground">Business Email</p>
-              <p className="font-medium mt-0.5">contact@technova.com</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Phone Number</p>
-              <p className="font-medium mt-0.5">+92 300 0000000</p>
-            </div>
-          </div>
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle className="text-xl">
+            {profile.companyName || "Company name not set"}
+          </CardTitle>
+          {profile.category && (
+            <Badge variant="secondary">{profile.category}</Badge>
+          )}
+        </div>
+        <CardDescription>
+          Public profile details visible to expo organizers and visitors.
+        </CardDescription>
+      </div>
+    </div>
+  </CardHeader>
 
-          {/* Description */}
-          <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold">About Company</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              We build scalable enterprise AI and cloud automation platforms
-              designed to streamline modern business operations.
-            </p>
-          </div>
+  <CardContent className="space-y-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
+      <div>
+        <p className="text-xs text-muted-foreground">Business Email</p>
+        <p className="font-medium mt-0.5">{profile.contactEmail || "Not set"}</p>
+      </div>
+      <div>
+        <p className="text-xs text-muted-foreground">Phone Number</p>
+        <p className="font-medium mt-0.5">{profile.businessPhone || "Not set"}</p>
+      </div>
+    </div>
 
-          {/* Products & Services */}
-          <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold">Products & Services</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              NovaAI Analytics Suite, CloudSync ERP, Automated Customer Support
-              Agents.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-1.5">
+      <h3 className="text-sm font-semibold">About Company</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        {profile.description || "No company description yet."}
+      </p>
+    </div>
+
+    <div className="space-y-1.5">
+      <h3 className="text-sm font-semibold">Products & Services</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        {profile.products || "No products or services listed yet."}
+      </p>
+    </div>
+  </CardContent>
+</Card>
     </div>
   );
 };

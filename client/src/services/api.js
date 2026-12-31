@@ -19,16 +19,16 @@ api.interceptors.request.use(
 
 // Add a response interceptor
 api.interceptors.response.use(
-    function (response) {
-        // Any status code that lies within the range of 2xx causes this function to trigger
-        // Do something with response data
-        return response;
-    },
-    function (error) {
-        // Any status codes that fall outside the range of 2xx cause this function to trigger
-        // Do something with response error
-        return Promise.reject(error);
-    }
+  (response) => response,
+  (error) => {
+    console.error("API request failed", {
+      url: error.config ? api.getUri(error.config) : undefined,
+      status: error.response?.status,
+      message: error.response?.data?.message || error.message,
+    });
+
+    return Promise.reject(error);
+  }
 );
 
 export default api;
