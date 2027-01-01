@@ -15,6 +15,7 @@ const exhibitorApplicationSchema = new mongoose.Schema({
     },
 
     documents: [String],
+    documentName: String,
 
     status: {
         type: String,

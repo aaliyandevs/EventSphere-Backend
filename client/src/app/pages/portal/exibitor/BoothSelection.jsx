@@ -1,219 +1,134 @@
-import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import api from "@/services/api";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import useExhibitorBooths, { selectStyle } from "./useExhibitorBooths";
 
-const booths = [
-  { id: "A-101", zone: "Zone A", size: "10x10", price: 500, status: "Occupied" },
-  { id: "A-102", zone: "Zone A", size: "10x10", price: 500, status: "Available" },
-  { id: "A-103", zone: "Zone A", size: "10x20", price: 900, status: "Reserved" },
-  { id: "A-104", zone: "Zone A", size: "10x10", price: 500, status: "Available" },
-  { id: "B-201", zone: "Zone B", size: "20x20", price: 1500, status: "Occupied" },
-  { id: "B-202", zone: "Zone B", size: "10x10", price: 450, status: "Available" },
-  { id: "B-203", zone: "Zone B", size: "10x10", price: 450, status: "Available" },
-  { id: "B-204", zone: "Zone B", size: "10x20", price: 850, status: "Reserved" },
-];
+export default function BoothSelection() {
+  const { id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { expos, expo, booths, canReserve, error, loading, refresh } = useExhibitorBooths(id, params.get("expo"));
+  const [zone, setZone] = useState("");
+  const [size, setSize] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
-const statusStyles = {
-  Available:
-    "bg-emerald-50 border-emerald-400 text-emerald-700 hover:bg-emerald-100 cursor-pointer",
-  Reserved: "bg-amber-50 border-amber-400 text-amber-700 opacity-80",
-  Occupied: "bg-muted border-border text-muted-foreground opacity-60",
-};
+  const zones = [...new Set(booths.map((booth) => booth.zone).filter(Boolean))];
+  const sizes = [...new Set(booths.map((booth) => booth.size))];
+  const filtered = booths.filter((booth) => (!zone || booth.zone === zone) && (!size || booth.size === size));
+  const openBooth = filtered.find((booth) => booth.status === "available");
+  const booth = booths.find((item) => item.id === params.get("booth"));
+  const showForm = Boolean(booth && (booth.mine || (canReserve && booth.status === "available")));
 
-const BoothSelection = () => {
-  const [selectedBooth, setSelectedBooth] = useState(null);
+  function selectBooth(boothId) {
+    setFormError("");
+    setParams(boothId ? { expo: expo.id, booth: boothId } : { expo: expo.id });
+  }
+
+  async function saveBooth(event) {
+    event.preventDefault();
+    if (!showForm || saving) return;
+
+    const fields = new FormData(event.currentTarget);
+    const details = {
+      products: String(fields.get("products")).split("\n"),
+      staff: String(fields.get("staff")).split("\n"),
+    };
+    const url = `/exhibitors/${id}/booths/${booth.id}`;
+    setSaving(true);
+    setFormError("");
+
+    try {
+      if (booth.mine) {
+        await api.patch(url, details);
+      } else {
+        await api.post(`${url}/reserve`, details);
+      }
+      refresh();
+      selectBooth("");
+    } catch (error) {
+      const { data = {}, status } = error.response || {};
+      setFormError(data.message || "Could not save the booth.");
+      if (status === 409) refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header & Top-Right Action Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Booth Selection</h1>
-          <p className="text-sm text-muted-foreground">
-            Click on an available booth or use the button to reserve your space.
-          </p>
-        </div>
-
-        <Button
-          onClick={() =>
-            setSelectedBooth(
-              booths.find((b) => b.status === "Available") || booths[0]
-            )
-          }
-        >
-          + Reserve Booth
-        </Button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Booth Selection</h1>
+        <Button disabled={!canReserve || !openBooth} onClick={() => selectBooth(openBooth.id)}>Reserve Booth</Button>
       </div>
 
-      {/* Filters + Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <Select>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="All Zones" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Zones</SelectItem>
-              <SelectItem value="zone-a">Zone A</SelectItem>
-              <SelectItem value="zone-b">Zone B</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="All Sizes" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Sizes</SelectItem>
-              <SelectItem value="10x10">10x10 ft</SelectItem>
-              <SelectItem value="10x20">10x20 ft</SelectItem>
-              <SelectItem value="20x20">20x20 ft</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm bg-emerald-400 inline-block" />{" "}
-            Available
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm bg-amber-400 inline-block" />{" "}
-            Reserved
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm bg-muted-foreground/40 inline-block" />{" "}
-            Occupied
-          </span>
-        </div>
-      </div>
-
-      {/* Full-Width Booth Grid */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Available Booth Spaces</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-4 text-center py-2 bg-muted rounded-lg text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Main Stage / Entrance
+      {loading && <p>Loading booths…</p>}
+      {error && <p role="alert">{error}</p>}
+      {!loading && !error && !expo && <p>No expos found.</p>}
+      {expo && (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <select aria-label="Expo" className={selectStyle} value={expo.id} onChange={(event) => {
+              setZone("");
+              setSize("");
+              setParams({ expo: event.target.value });
+            }}>
+              {expos.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+            </select>
+            <select aria-label="Booth zone" className={selectStyle} value={zone} onChange={(event) => setZone(event.target.value)}>
+              <option value="">All zones</option>
+              {zones.map((zone) => <option key={zone} value={zone}>Zone {zone}</option>)}
+            </select>
+            <select aria-label="Booth size" className={selectStyle} value={size} onChange={(event) => setSize(event.target.value)}>
+              <option value="">All sizes</option>
+              {sizes.map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {booths.map((booth) => (
-              <button
-                key={booth.id}
-                type="button"
-                disabled={booth.status !== "Available"}
-                onClick={() => setSelectedBooth(booth)}
-                className={`border-2 rounded-xl p-4 text-left transition ${
-                  statusStyles[booth.status]
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-base">{booth.id}</span>
-                </div>
-                <div className="text-xs opacity-80 mt-1">
-                  {booth.zone} • {booth.size} ft
-                </div>
-                <div className="text-xs font-semibold mt-2">${booth.price}</div>
-                <Badge variant="outline" className="mt-2 text-[10px]">
-                  {booth.status}
-                </Badge>
-              </button>
+          {!canReserve && <p className="text-sm text-muted-foreground">Reservations require an approved application for an open expo.</p>}
+          {!filtered.length && <p>No booths match your selection.</p>}
+          {formError && !showForm && <p role="alert">{formError}</p>}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+            {filtered.map(({ id, boothNumber, size, zone, status, mine }) => (
+              <article key={id} className="space-y-2 rounded-lg border p-4">
+                <p className="font-medium">{boothNumber}</p>
+                <p className="text-sm text-muted-foreground">{zone && `Zone ${zone} · `}{size}</p>
+                <Badge variant="secondary" className="capitalize">{mine ? "Your booth" : status}</Badge>
+                {(mine || (canReserve && status === "available")) && (
+                  <Button className="block" variant="outline" size="sm" onClick={() => selectBooth(id)}>
+                    {mine ? "Manage Booth Details" : `Reserve ${boothNumber}`}
+                  </Button>
+                )}
+              </article>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </>
+      )}
 
-      {/* Reservation Modal Box */}
-      {selectedBooth && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-[500px] rounded-lg border bg-background p-6 shadow-lg">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  Reserve Booth {selectedBooth.id}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Complete the details below to confirm your booth reservation.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedBooth(null)}
-                className="text-muted-foreground hover:text-foreground text-lg leading-none"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form className="space-y-4">
-              <div className="rounded-lg bg-muted p-3 space-y-1 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">
-                    Booth {selectedBooth.id}
-                  </span>
-                  <Badge variant="secondary">{selectedBooth.status}</Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {selectedBooth.zone} • {selectedBooth.size} ft • $
-                  {selectedBooth.price}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="products">Products / Services Showcased</Label>
-                <Textarea
-                  id="products"
-                  rows={3}
-                  placeholder="Describe the products or services you will showcase..."
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="staffCount">Number of Staff</Label>
-                <Input id="staffCount" type="number" placeholder="e.g. 4" />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="staffNames">Staff Names</Label>
-                <Input id="staffNames" placeholder="e.g. Ali, Sara, Bilal" />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="requirements">Special Requirements</Label>
-                <Input
-                  id="requirements"
-                  placeholder="e.g. Extra power outlet, TV stand"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setSelectedBooth(null)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit">Confirm Reservation</Button>
+      {showForm && (
+        <Dialog open onOpenChange={(open) => { if (!open && !saving) selectBooth(""); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{booth.mine ? "Manage Booth" : "Reserve Booth"} {booth.boothNumber}</DialogTitle>
+              <DialogDescription>Enter one product or staff name per line.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={saveBooth} className="space-y-3">
+              <Label htmlFor="booth-products">Products and services</Label>
+              <Textarea id="booth-products" name="products" defaultValue={booth.products.join("\n")} />
+              <Label htmlFor="booth-staff">Staff names</Label>
+              <Textarea id="booth-staff" name="staff" defaultValue={booth.staff.join("\n")} />
+              {formError && <p role="alert">{formError}</p>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" disabled={saving} onClick={() => selectBooth("")}>Cancel</Button>
+                <Button type="submit" disabled={saving}>{booth.mine ? "Save Changes" : "Confirm Reservation"}</Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
-};
-
-export default BoothSelection;
+}

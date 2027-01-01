@@ -1,218 +1,217 @@
 import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
 import api from "@/services/api";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import useExhibitorBooths, { selectStyle } from "./useExhibitorBooths";
 
-const applications = [
-  {
-    id: 1,
-    expo: "TechConnect Expo 2027",
-    boothPreference: "Zone A (10x10)",
-    submittedAt: "2026-12-18",
-    assignedBooth: "A-101",
-    status: "Approved",
-  },
-  {
-    id: 2,
-    expo: "GreenEnergy Trade Show",
-    boothPreference: "Zone B (10x20)",
-    submittedAt: "2026-12-20",
-    assignedBooth: "—",
-    status: "Pending",
-  },
-  {
-    id: 3,
-    expo: "Retail & E-Commerce Summit",
-    boothPreference: "Zone C (10x10)",
-    submittedAt: "2026-12-15",
-    assignedBooth: "—",
-    status: "Rejected",
-  },
-];
-
-const statusBadgeVariant = {
-  Approved: "default",
-  Pending: "secondary",
-  Rejected: "destructive",
+const statusVariants = {
+  approved: "default",
+  pending: "secondary",
+  rejected: "destructive",
 };
 
-const ExpoApplications = () => {
-  const [expos, setExpos] = useState(null);
-  const [error, setError] = useState("");
+export default function ExpoApplications() {
+  const { id } = useParams();
+  const url = `/exhibitors/${id}/applications`;
+  const [expoId, setExpoId] = useState("");
+  const [result, setResult] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const { expos, booths, loading: loadingExpos, error: expoError } = useExhibitorBooths(id, expoId);
 
   useEffect(() => {
-    api.get("/expos")
-      .then(({ data }) => {
-        setExpos(data.data.filter((expo) => expo.status === "upcoming"));
-      })
-      .catch(() => setError("Could not load expos."));
-  }, []);
+    const controller = new AbortController();
+
+    async function loadApplications() {
+      try {
+        const { data } = await api.get(url, { signal: controller.signal });
+        const rows = data.data.map((application) => {
+          const { _id, expo, products, boothPreference, createdAt, status, assignedBooths, documents, documentName, rejectionReason } = application;
+          let expoTitle = "Expo unavailable";
+          if (expo && expo.title) expoTitle = expo.title;
+
+          let submittedDate = "—";
+          if (createdAt) submittedDate = new Date(createdAt).toLocaleDateString();
+
+          const productDetails = (products || "").trim();
+          return {
+            id: _id,
+            expoTitle,
+            products: productDetails || "No products or services listed.",
+            boothPreference: boothPreference || "—",
+            submittedDate,
+            status,
+            assignedBooths: (assignedBooths || []).join(", ") || "—",
+            documents: documents || [],
+            documentName,
+            rejectionReason,
+          };
+        });
+
+        setResult({ id, rows, message: "No applications yet." });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const { data = {} } = error.response || {};
+        setResult({ id, rows: [], message: data.message || "Could not load applications." });
+      }
+    }
+
+    loadApplications();
+    return () => controller.abort();
+  }, [id, url, refresh]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (submitting) return;
+
+    const formData = new FormData(event.currentTarget);
+    setSubmitting(true);
+    setSubmitError("");
+
+    try {
+      await api.post(url, formData);
+      setRefresh((version) => version + 1);
+      setOpen(false);
+      setExpoId("");
+    } catch (error) {
+      const { data = {} } = error.response || {};
+      setSubmitError(data.message || "Could not submit application.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const options = expos.filter(({ status }) => status === "upcoming");
+  const boothOptions = {};
+  if (expoId) {
+    for (const { zone, size } of booths) {
+      const key = [zone, size].filter(Boolean).join("-").toLowerCase();
+      boothOptions[key] = zone ? `Zone ${zone} — ${size}` : size;
+    }
+  }
+  const expoMessage = expoError || (loadingExpos ? "Loading expos…" : "No upcoming expos found.");
+  let rows = [];
+  let message = "Loading applications…";
+  if (result && result.id === id) {
+    rows = result.rows;
+    message = result.message;
+  }
+
   return (
     <div className="space-y-6">
-      {/* Page Title & Top-Right Action Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Expo Applications
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            View your submitted applications and apply for upcoming expos.
-          </p>
-        </div>
-
-        {/* Create / Apply Modal Trigger */}
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button>+ Apply for Expo</Button>
-          </DialogTrigger>
-
-          <DialogContent className="sm:max-w-[500px]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold">Expo Applications</h1>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger render={<Button />}>+ Apply for Expo</DialogTrigger>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Apply for an Expo</DialogTitle>
-              <DialogDescription>
-                Submit a new participation request to the organizers.
-              </DialogDescription>
+              <DialogDescription>Select an upcoming expo to apply.</DialogDescription>
             </DialogHeader>
-
-            <form className="space-y-4 mt-2">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Select Expo</Label>
-                <Select>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose an expo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(expos ?? []).map((expo) => (
-                      <SelectItem key={expo._id} value={expo._id}>
-                        {expo.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {error && <p role="alert">{error}</p>}
-                {!error && expos === null && <p>Loading expos…</p>}
-                {expos?.length === 0 && <p>No upcoming expos found.</p>}
+                <Label htmlFor="application-expo">Upcoming expo</Label>
+                <select id="application-expo" name="expo" className={`w-full ${selectStyle}`} value={expoId}
+                  onChange={(event) => setExpoId(event.target.value)} required>
+                  <option value="" disabled>Choose an expo</option>
+                  {options.map(({ id, title }) => (
+                    <option key={id} value={id}>{title}</option>
+                  ))}
+                </select>
+                {!options.length && <p role="status">{expoMessage}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <Label>Preferred Booth Size / Zone</Label>
-                <Select>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select preference" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="a-10x10">Zone A — 10x10 ft</SelectItem>
-                    <SelectItem value="a-10x20">Zone A — 10x20 ft</SelectItem>
-                    <SelectItem value="b-10x10">Zone B — 10x10 ft</SelectItem>
-                    <SelectItem value="b-20x20">Zone B — 20x20 ft</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="booth-preference">Preferred booth zone and size</Label>
+                <select key={expoId} id="booth-preference" name="boothPreference" className={`w-full ${selectStyle}`} defaultValue="">
+                  <option value="">Choose a booth preference</option>
+                  {Object.entries(boothOptions).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="products">Products / Services to Showcase</Label>
-                <Textarea
-                  id="products"
-                  rows={3}
-                  placeholder="Briefly describe what you will showcase..."
-                />
+                <Label htmlFor="products">Products or services to showcase</Label>
+                <Textarea id="products" name="products" rows={3} />
               </div>
-
               <div className="space-y-1.5">
-                <Label htmlFor="documents">Supporting Document</Label>
-                <Input id="documents" type="file" />
+                <Label htmlFor="document">Supporting document</Label>
+                <input id="document" name="document" type="file" required />
               </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="submit" className="w-full">
-                  Submit Application
-                </Button>
-              </div>
+              {submitError && <p role="alert">{submitError}</p>}
+              <Button type="submit" disabled={submitting || !options.length}>
+                {submitting ? "Submitting…" : "Submit Application"}
+              </Button>
             </form>
           </DialogContent>
         </Dialog>
       </div>
 
-      {/* Full-Width Submitted Applications Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Submitted Applications ({applications.length})</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Expo Event</TableHead>
-                <TableHead>Booth Preference</TableHead>
-                <TableHead>Submitted</TableHead>
-                <TableHead>Assigned Booth</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {applications.map((app) => (
-                <TableRow key={app.id}>
-                  <TableCell className="font-medium">{app.expo}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {app.boothPreference}
-                  </TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">
-                    {app.submittedAt}
-                  </TableCell>
-                  <TableCell className="text-sm font-medium">
-                    {app.assignedBooth}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusBadgeVariant[app.status]}>
-                      {app.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm">
-                      View
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <h2 className="font-semibold">Submitted Applications ({rows.length})</h2>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Expo Event</TableHead>
+            <TableHead>Booth Preference</TableHead>
+            <TableHead>Submitted</TableHead>
+            <TableHead>Assigned Booth</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {!rows.length && (
+            <TableRow>
+              <TableCell colSpan={6}>{message}</TableCell>
+            </TableRow>
+          )}
+          {rows.map(({ id, expoTitle, boothPreference, submittedDate, status, products, assignedBooths, documents, documentName, rejectionReason }) => (
+            <TableRow key={id}>
+              <TableCell>{expoTitle}</TableCell>
+              <TableCell>{boothPreference}</TableCell>
+              <TableCell>{submittedDate}</TableCell>
+              <TableCell>{assignedBooths}</TableCell>
+              <TableCell>
+                <Badge variant={statusVariants[status]} className="capitalize">{status}</Badge>
+              </TableCell>
+              <TableCell>
+                <Dialog>
+                  <DialogTrigger render={<Button variant="outline" size="sm" />}>View</DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{expoTitle}</DialogTitle>
+                      <DialogDescription className="whitespace-pre-wrap break-words">
+                        {products}
+                      </DialogDescription>
+                    </DialogHeader>
+                    {rejectionReason && <p className="text-sm">{rejectionReason}</p>}
+                    {documents.map((file) => {
+                      if (!/^[a-f0-9]{32}$/.test(file)) return <p key={file} className="text-sm">{file}</p>;
+                      return (
+                        <a key={file} className="text-sm underline" href={api.getUri({ url: `${url}/${id}/documents/${file}` })}>
+                          Download {documentName || "supporting document"}
+                        </a>
+                      );
+                    })}
+                  </DialogContent>
+                </Dialog>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
-};
-
-export default ExpoApplications;
+}

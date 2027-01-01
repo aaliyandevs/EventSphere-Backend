@@ -1,11 +1,9 @@
-import * as React from "react"
-import { Link } from "react-router-dom"
+import { Link, useMatch } from "react-router-dom"
 
 import { NavDocuments } from "@/components/nav-documents"
 import { NavMain } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
-const exhibitorUrl = `/portal/exhibitor/${import.meta.env.VITE_EXHIBITOR_ID}`;
 
 import {
   Sidebar,
@@ -25,8 +23,6 @@ import {
   Map,
   MessageSquare,
   Settings,
-  CircleHelp,
-  Globe,
   Command,
 } from "lucide-react"
 
@@ -40,39 +36,39 @@ const data = {
   navMain: [
     {
       title: "Dashboard",
-      url: exhibitorUrl,
+      url: "",
       icon: <LayoutDashboard />,
     },
     {
       title: "Company Profile",
-      url: `${exhibitorUrl}/profile`,
+      url: "/profile",
       icon: <Building2 />,
     },
     {
       title: "Expo Applications",
-      url: `${exhibitorUrl}/applications`,
+      url: "/applications",
       icon: <FileText />,
     },
     {
       title: "Booth Selection",
-      url: `${exhibitorUrl}/booth-selection`,
+      url: "/booth-selection",
       icon: <Store />,
     },
     {
       title: "Floor Plan",
-      url: `${exhibitorUrl}/floor-plan`,
+      url: "/floor-plan",
       icon: <Map />,
     },
     {
       title: "Communication",
-      url: `${exhibitorUrl}/communication`,
+      url: "/communication",
       icon: <MessageSquare />,
     },
   ],
   documents: [
     {
       name: "Company Documents",
-      url: `${exhibitorUrl}/documents`,
+      url: "/documents",
       icon: <FileText />,
     },
   ],
@@ -80,13 +76,17 @@ const data = {
   navSecondary: [
     {
       title: "Settings",
-      url: `${exhibitorUrl}/settings`,
+      url: "/settings",
       icon: <Settings />,
     },
   ],
 }
 
 export function AppSidebarExhibitor({ ...props }) {
+  const route = useMatch("/portal/exhibitor/:id/*")
+  const id = route ? route.params.id : import.meta.env.VITE_EXHIBITOR_ID
+  const withUrl = (items) => id ? items.map((item) => ({ ...item, url: `/portal/exhibitor/${id}${item.url}` })) : []
+
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       {/* Header */}
@@ -106,9 +106,9 @@ export function AppSidebarExhibitor({ ...props }) {
 
       {/* Content */}
       <SidebarContent>
-        <NavMain items={data.navMain} />
-        <NavDocuments items={data.documents} />
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
+        <NavMain items={withUrl(data.navMain)} />
+        <NavDocuments items={withUrl(data.documents)} />
+        <NavSecondary items={withUrl(data.navSecondary)} className="mt-auto" />
       </SidebarContent>
 
       {/* Footer */}

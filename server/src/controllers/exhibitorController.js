@@ -1,6 +1,10 @@
+import { rm } from 'node:fs/promises';
+import { basename } from 'node:path';
 import User from '../models/user.js';
 import Expo from '../models/expo.js';
 import ExhibitorApplication from '../models/exhibitorApplication.js';
+import Booth from '../models/booth.js';
+import { documentDirectory } from '../middleware/uploadSupportingDocument.js';
 
 const exhibitorController = {
 
@@ -28,25 +32,21 @@ const exhibitorController = {
     // Get exhibitor applications
     getApplications: async (req, res, next) => {
         try {
-            const exhibitor = await User.exists({
-                _id: req.params.id,
-                role: 'exhibitor'
-            });
-
-            if (!exhibitor) {
-                return res.status(404).json({
-                    message: 'Exhibitor not found.'
-                });
-            }
-
-            const applications = await ExhibitorApplication.find({
-                exhibitor: req.params.id
-            })
-                .populate('expo', 'title startDate endDate location')
-                .sort({ createdAt: -1 });
+            const exhibitor = req.params.id;
+            const [applications, booths] = await Promise.all([
+                ExhibitorApplication.find({ exhibitor })
+                    .populate('expo', 'title startDate endDate location')
+                    .sort({ createdAt: -1 }).lean(),
+                Booth.find({ assignedExhibitor: exhibitor }).select('expo boothNumber').lean()
+            ]);
 
             res.status(200).json({
-                data: applications
+                data: applications.map((application) => ({
+                    ...application,
+                    assignedBooths: application.expo
+                        ? booths.filter(({ expo }) => String(expo) === String(application.expo._id)).map(({ boothNumber }) => boothNumber)
+                        : []
+                }))
             });
 
         } catch (error) {
@@ -54,26 +54,48 @@ const exhibitorController = {
         }
     },
 
+    downloadDocument: async (req, res, next) => {
+        try {
+            const { id, applicationId, file } = req.params;
+            if (!/^[a-f0-9]{32}$/.test(file)) {
+                return res.status(404).json({ message: 'Document not found.' });
+            }
+
+            const application = await ExhibitorApplication.findOne({
+                _id: applicationId, exhibitor: id, documents: file
+            }).select('documentName');
+            if (!application) return res.status(404).json({ message: 'Document not found.' });
+
+            res.download(file, application.documentName || 'supporting-document', { root: documentDirectory }, (error) => {
+                if (!error) return;
+                if (error.code === 'ENOENT' && !res.headersSent) {
+                    return res.status(404).json({ message: 'Document not found.' });
+                }
+                next(error);
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+
     // Submit new application
     createApplication: async (req, res, next) => {
+        const { file } = req;
+        let applicationSaved = false;
+
         try {
-            const { expo, boothPreference, products } = req.body;
+            const { expo, boothPreference, products } = req.body || {};
             const exhibitorId = req.params.id;
 
-            if (!expo) {
+            if (typeof expo !== 'string' || !expo.trim()) {
                 return res.status(400).json({
                     message: 'Please select an expo.'
                 });
             }
 
-            const exhibitor = await User.exists({
-                _id: exhibitorId,
-                role: 'exhibitor'
-            });
-
-            if (!exhibitor) {
-                return res.status(404).json({
-                    message: 'Exhibitor not found.'
+            if (!file || !file.size) {
+                return res.status(400).json({
+                    message: 'Please upload a supporting document.'
                 });
             }
 
@@ -104,8 +126,12 @@ const exhibitorController = {
                 expo,
                 exhibitor: exhibitorId,
                 boothPreference,
-                products
+                products,
+                documents: [file.filename],
+                documentName: basename(file.originalname)
             });
+
+            applicationSaved = true;
 
             await application.populate(
                 'expo',
@@ -125,6 +151,14 @@ const exhibitorController = {
             }
 
             next(error);
+        } finally {
+            if (file && !applicationSaved) {
+                try {
+                    await rm(file.path, { force: true });
+                } catch (cleanupError) {
+                    console.error('Could not remove rejected upload:', cleanupError);
+                }
+            }
         }
     }
 
